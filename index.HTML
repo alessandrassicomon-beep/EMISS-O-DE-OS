@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICOMON - Sistema de Gestão SST v2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            background-color: #f1f5f9; 
+        }
+        
+        /* Layout A4 Fixo para evitar quebras ou reflows no PDF */
+        .page-a4 {
+            width: 210mm;
+            height: 297mm;
+            padding: 8mm 10mm;
+            margin: 0 auto;
+            background: white;
+            color: #000;
+            font-size: 8.2pt;
+            line-height: 1.25;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .os-table { width: 100%; border-collapse: collapse; margin-bottom: -1px; }
+        .os-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; }
+        .section-label { background: #f1f1f1; font-weight: 900; text-transform: uppercase; font-size: 7.5pt; border: 1px solid #000; padding: 2px 8px; margin-top: -1px; }
+        .section-box { border: 1px solid #000; padding: 4px 8px; text-align: justify; min-height: 15px; margin-top: -1px; font-size: 7.5pt; }
+        
+        /* Tabs e Navegação */
+        .tab-btn.active { @apply bg-blue-700 text-white shadow-inner; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Modais */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+        .modal.active { display: flex; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .page-a4 { box-shadow: none; margin: 0; width: 100%; height: 100%; }
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- BARRA DE NAVEGAÇÃO -->
+    <nav class="no-print bg-slate-900 text-white p-4 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="bg-blue-600 px-3 py-1 rounded-md font-black italic">IC</div>
+                <h1 class="font-bold tracking-tighter uppercase text-sm">SST <span class="text-blue-400 font-normal">Integrated System</span></h1>
+            </div>
+            <div class="flex bg-slate-800 rounded-lg p-1">
+                <button onclick="switchTab('gerador')" id="btn-gerador" class="tab-btn active px-4 py-1.5 rounded-md text-xs font-bold transition-all uppercase">Emissão de OS</button>
+                <button onclick="switchTab('admin')" id="btn-admin" class="tab-btn px-4 py-1.5 rounded-md text-xs font-bold transition-all uppercase">Matriz de Dados</button>
+                <button onclick="switchTab('textos')" id="btn-textos" class="tab-btn px-4 py-1.5 rounded-md text-xs font-bold transition-all uppercase">Textos Padrões</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ABA 1: GERADOR -->
+    <div id="tab-gerador" class="tab-content active p-6">
+        <div class="max-w-[1400px] mx-auto grid lg:grid-cols-[400px_1fr] gap-8">
+            
+            <!-- BARRA LATERAL DE PARÂMETROS -->
+            <aside class="no-print space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-xl border border-slate-200 space-y-5">
+                    
+                    <div>
+                        <h2 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Parâmetros do Funcionário</h2>
+                        <div class="space-y-3">
+                            <input id="inNome" type="text" placeholder="Nome Completo" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm focus:border-blue-500 outline-none transition-all uppercase font-medium" oninput="sync()">
+                            
+                            <div class="grid grid-cols-2 gap-3">
+                                <input id="inRE" type="text" placeholder="RE" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm outline-none focus:border-blue-500 font-medium" oninput="sync()">
+                                <input id="inData" type="date" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm outline-none text-slate-500 font-medium" oninput="sync()">
+                            </div>
+                            
+                            <!-- Campo do Projeto/Cliente -->
+                            <input id="inProjeto" type="text" placeholder="Projeto / Cliente (Ex: VIVO)" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm focus:border-blue-500 outline-none transition-all uppercase font-medium" oninput="sync()">
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100">
+                        <label class="text-[10px] font-black text-slate-400 uppercase">1. Área de Atuação</label>
+                        <select id="selSetor" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm mt-1 bg-slate-50 font-semibold text-slate-700" onchange="updateMatriz()"></select>
+                    </div>
+                    
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase">2. Cargo / Especialidade</label>
+                        <select id="selCargo" class="w-full border-2 border-slate-200 p-3 rounded-xl text-sm mt-1 font-bold text-blue-900 bg-white" onchange="applyData()"></select>
+                    </div>
+
+                    <!-- SEÇÃO DO RESPONSÁVEL EMISSOR -->
+                    <div class="pt-4 border-t border-slate-100 space-y-3">
+                        <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest">Responsável pela Emissão</h3>
+                        <div class="space-y-2">
+                            <input id="inRespNome" type="text" placeholder="Nome do Responsável SST" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm focus:border-blue-500 outline-none transition-all uppercase font-medium" oninput="syncResponsavel()">
+                            <input id="inRespRE" type="text" placeholder="RE do Responsável" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm focus:border-blue-500 outline-none transition-all font-medium" oninput="syncResponsavel()">
+                        </div>
+                    </div>
+
+                    <!-- CONFIGURAÇÃO DO LOGOTIPO DA EMPRESA -->
+                    <div class="pt-4 border-t border-slate-100 space-y-2">
+                        <label class="text-[10px] font-black text-slate-400 uppercase block">Logotipo Personalizado</label>
+                        <div class="flex gap-2">
+                            <label class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-center py-2 px-3 rounded-xl text-xs font-bold cursor-pointer transition-all">
+                                <span>Selecionar Imagem</span>
+                                <input type="file" id="upload-logo" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                            </label>
+                            <button id="btn-remover-logo" onclick="removerLogo()" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-2 rounded-xl text-xs font-bold hidden transition-all">Remover</button>
+                        </div>
+                    </div>
+
+                    <button onclick="exportPDF()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all active:scale-95">Exportar PDF Profissional</button>
+                </div>
+            </aside>
+
+            <!-- PREVIEW DA OS -->
+            <main class="overflow-x-auto p-1 bg-slate-300 rounded-3xl border shadow-inner">
+                <div id="osPreview" class="page-a4">
+                    
+                    <!-- CABEÇALHO (LOGO SEM TEXTO) -->
+                    <table class="os-table">
+                        <tr>
+                            <td width="20%" class="text-center">
+                                <div id="logo-container" class="flex items-center justify-center min-h-[50px] max-h-[50px]">
+                                    <!-- Fallback SVG padrão caso não possua logo cadastrada -->
+                                    <svg id="default-logo" class="w-10 h-10 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                        <path d="M12 8v8M8 12h8"/>
+                                    </svg>
+                                    <img id="custom-logo" class="max-h-[48px] max-w-[120px] hidden object-contain">
+                                </div>
+                            </td>
+                            <td width="60%" class="text-center">
+                                <!-- TÍTULO E SUBTÍTULO ATUALIZADOS -->
+                                <div class="font-black text-[10.5pt] uppercase tracking-tighter leading-tight">Ordem de Serviço de Segurança e Saúde no Trabalho</div>
+                                <div class="text-[7.2pt] font-bold text-slate-800 mt-1">Conforme NR-1 e Programa de Gerenciamento de Riscos (PGR)</div>
+                            </td>
+                            <td width="20%" class="text-center font-bold text-[8pt]">F-SGI-71<br>REV.02</td>
+                        </tr>
+                    </table>
+
+                    <!-- SUB-CABEÇALHO COM DATA DE EMISSÃO SUBSTITUINDO ÚLTIMA ATUALIZAÇÃO -->
+                    <table class="os-table">
+                        <tr>
+                            <td width="35%"><span class="text-[6.5pt] block font-bold uppercase text-slate-500">Setor:</span><span id="vSetor" class="font-bold uppercase">-</span></td>
+                            <td width="40%"><span class="text-[6.5pt] block font-bold uppercase text-slate-500">Função:</span><span id="vCargo" class="font-bold uppercase">-</span></td>
+                            <td width="25%"><span class="text-[6.5pt] block font-bold uppercase text-slate-500">Data de Emissão:</span><span id="vDataAtu" class="font-bold">-</span></td>
+                        </tr>
+                    </table>
+
+                    <div class="section-label">1. Descrição Detalhada da Função</div>
+                    <div class="section-box" id="vDesc">-</div>
+
+                    <div class="section-label">2. Agentes Associados às Atividades (Riscos)</div>
+                    <div class="section-box text-[7.5pt]" id="vAgentes">-</div>
+
+                    <div class="section-label">3. Medidas Preventivas Obrigatórias (EPI / EPC)</div>
+                    <div class="section-box text-[7.5pt]" id="vMedidas">-</div>
+
+                    <div class="section-label">4. Recomendações de saúde e segurança</div>
+                    <div class="section-box text-[7.2pt]" id="pRecomendacoes"></div>
+
+                    <div class="section-label">5. Procedimentos em caso de acidentes do trabalho</div>
+                    <div class="section-box text-[7.2pt]" id="pAcidentes"></div>
+
+                    <div class="section-label">6. Procedimentos de segurança</div>
+                    <div class="section-box text-[7.2pt]" id="pProcedimentos"></div>
+
+                    <div class="section-label">7. Caracterização da exposição</div>
+                    <table class="os-table">
+                        <tr><td width="60%"><b>Adicional de Periculosidade:</b></td><td width="40%" id="vPericulosidade">Caracteriza conforme NR 16</td></tr>
+                        <tr><td width="60%"><b>Adicional de Insalubridade:</b></td><td width="40%" id="vInsalubridade">Não caracteriza conforme NR 15</td></tr>
+                    </table>
+
+                    <div class="section-label">8. Termo de responsabilidade</div>
+                    <div class="section-box text-[7pt]" id="pResponsabilidade"></div>
+
+                    <div class="section-label">9. Normas internas</div>
+                    <div class="section-box text-[7pt]" id="pNormas"></div>
+
+                    <div class="section-label">10. Direito de recusa / DECLARAÇÕES</div>
+                    <div class="section-box text-[7pt]" id="pRecusa"></div>
+
+                    <!-- ASSINATURAS MANUAIS -->
+                    <div class="flex border border-black mt-2">
+                        <div class="w-1/3 p-2 border-r border-black flex flex-col justify-between text-center bg-slate-50">
+                            <div class="text-[6.5pt] font-black uppercase text-slate-400">Data de Emissão</div>
+                            <div id="vDataEmissao" class="text-lg font-black py-2.5">30/06/2026</div>
+                        </div>
+                        <div class="w-2/3">
+                            <div class="p-2 border-b border-black min-h-[58px] flex flex-col justify-between">
+                                <div class="text-[6.5pt] font-black uppercase text-slate-400">Assinatura do Funcionário</div>
+                                <div>NOME: <span id="vNomePreview" class="font-black uppercase">-</span></div>
+                                <div class="text-[7pt]">RE: <span id="vREPreview">-</span></div>
+                                <div class="text-[7pt]">PROJETO: <span id="vProjetoPreview" class="font-bold uppercase">-</span></div>
+                            </div>
+                            <div class="p-2 min-h-[58px] flex flex-col justify-between">
+                                <div class="text-[6.5pt] font-black uppercase text-slate-400">Responsável Segurança do Trabalho</div>
+                                <div>NOME: <span id="vRespNomePreview" class="font-black uppercase">-</span></div>
+                                <div class="text-[7pt]">RE: <span id="vRespREPreview">-</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ABA 2: ADMINISTRAÇÃO PROFISSIONAL -->
+    <div id="tab-admin" class="tab-content p-8">
+        <div class="max-w-7xl mx-auto space-y-8">
+            <div class="flex justify-between items-end">
+                <div>
+                    <h2 class="text-3xl font-black text-slate-900 uppercase">Matriz de Inteligência</h2>
+                    <p class="text-slate-500 text-sm">Configure os dados mestre, parametrize adicionais e edite requisitos dos cargos.</p>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="openSetorModal()" class="bg-slate-900 text-white px-5 py-2.5 rounded-xl text-xs font-black">+ SETOR</button>
+                    <button onclick="openCargoModal()" class="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-xs font-black">+ CARGO/RISCO</button>
+                </div>
+            </div>
+
+            <!-- DASHBOARD ADMIN -->
+            <div class="grid lg:grid-cols-[300px_1fr] gap-8">
+                <div class="bg-white p-6 rounded-3xl shadow-sm border">
+                    <h3 class="font-black uppercase text-[10px] text-slate-400 mb-4 tracking-widest">Setores Disponíveis</h3>
+                    <div id="admin-setores" class="space-y-2"></div>
+                </div>
+                <div class="bg-white rounded-3xl shadow-sm border overflow-hidden">
+                    <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                        <h3 class="font-black uppercase text-[10px] text-slate-400 tracking-widest">Cargos e Matriz de Riscos</h3>
+                        <input type="text" id="searchAdmin" placeholder="Filtrar cargo..." class="text-xs p-1.5 border rounded-lg outline-none" oninput="renderAdmin()">
+                    </div>
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-400">
+                            <tr>
+                                <th class="p-4">Função</th>
+                                <th class="p-4">Setor</th>
+                                <th class="p-4 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-admin-cargos"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ABA 3: TEXTOS PADRÕES DO DOCUMENTO -->
+    <div id="tab-textos" class="tab-content p-8">
+        <div class="max-w-5xl mx-auto space-y-6">
+            <div>
+                <h2 class="text-3xl font-black text-slate-900 uppercase">Textos Padrões do Documento</h2>
+                <p class="text-slate-500 text-sm">Configure aqui os blocos de texto que são aplicados por padrão em todas as Ordens de Serviço produzidas (pode usar HTML básico como <b>&lt;br&gt;</b> para pular linhas ou <b>&lt;b&gt;negrito&lt;/b&gt;</b>).</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded-[24px] border shadow-sm">
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">4. Recomendações de saúde e segurança</label>
+                    <textarea id="txt-recomendacoes" class="w-full border-2 p-3 rounded-xl h-28 text-xs outline-none focus:border-blue-500 font-medium leading-relaxed"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">5. Procedimentos em caso de acidentes</label>
+                    <textarea id="txt-acidentes" class="w-full border-2 p-3 rounded-xl h-28 text-xs outline-none focus:border-blue-500 font-medium leading-relaxed"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">6. Procedimentos de segurança</label>
+                    <textarea id="txt-procedimentos" class="w-full border-2 p-3 rounded-xl h-28 text-xs outline-none focus:border-blue-500 font-medium leading-relaxed"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">8. Termo de responsabilidade</label>
+                    <textarea id="txt-responsabilidade" class="w-full border-2 p-3 rounded-xl h-28 text-xs outline-none focus:border-blue-500 font-medium leading-relaxed"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">9. Normas internas</label>
+                    <textarea id="txt-normas" class="w-full border-2 p-3 rounded-xl h-28 text-xs outline-none focus:border-blue-500 font-medium leading-relaxed"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">10. Direito de recusa / DECLARAÇÕES</label>
+                    <textarea id="txt-recusa" class="w-full border-2 p-3 rounded-xl h-28 text-xs outline-none focus:border-blue-500 font-medium leading-relaxed"></textarea>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="saveTextos()" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-8 py-3.5 rounded-xl text-xs uppercase tracking-widest shadow-lg shadow-blue-200 transition-all active:scale-95">Salvar Textos Padrões</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CARGO -->
+    <div id="modal-cargo" class="modal">
+        <input type="hidden" id="c-id">
+        <div class="bg-white p-8 rounded-[32px] w-full max-w-3xl shadow-2xl border border-slate-200">
+            <h3 id="modal-title" class="text-2xl font-black mb-6 text-slate-900 uppercase">Configurar Especialidade</h3>
+            <div class="grid grid-cols-2 gap-6 mb-6">
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase">Nome da Função</label>
+                    <input id="c-nome" type="text" class="w-full border-2 p-3 rounded-xl mt-1 outline-none focus:border-blue-500 uppercase font-semibold">
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase">Setor Base</label>
+                    <select id="c-setor" class="w-full border-2 p-3 rounded-xl mt-1 outline-none focus:border-blue-500 font-semibold bg-slate-50"></select>
+                </div>
+            </div>
+            <div class="mb-6">
+                <label class="text-[10px] font-black text-slate-400 uppercase">Descrição Técnica da Atividade</label>
+                <textarea id="c-desc" class="w-full border-2 p-3 rounded-xl mt-1 h-20 outline-none focus:border-blue-500"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-6 mb-4">
+                <div>
+                    <label class="text-[10px] font-black text-orange-400 uppercase">Riscos / Agentes Associados</label>
+                    <textarea id="c-agentes" class="w-full border-2 border-orange-50 p-3 rounded-xl mt-1 h-24 text-xs outline-none focus:border-orange-500"></textarea>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-green-400 uppercase">Medidas / EPIs / EPCs</label>
+                    <textarea id="c-medidas" class="w-full border-2 border-green-50 p-3 rounded-xl mt-1 h-24 text-xs outline-none focus:border-green-500"></textarea>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-6 mb-6">
+                <div>
+                    <label class="text-[10px] font-black text-blue-500 uppercase">Caracterização Periculosidade</label>
+                    <input id="c-peric" type="text" placeholder="Caracteriza conforme NR 16" class="w-full border-2 p-3 rounded-xl mt-1 text-xs outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-teal-600 uppercase">Caracterização Insalubridade</label>
+                    <input id="c-insal" type="text" placeholder="Não caracteriza conforme NR 15" class="w-full border-2 p-3 rounded-xl mt-1 text-xs outline-none focus:border-teal-500">
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="closeModals()" class="flex-1 p-4 font-black text-slate-400 uppercase text-xs">Cancelar</button>
+                <button onclick="saveCargo()" class="flex-[2] p-4 bg-blue-600 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-lg shadow-blue-100">Salvar Matriz de Função</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // BANCO DE DADOS PERSISTENTE COM SUPORTE A ADICIONAIS, RESPONSÁVEL SST E TEXTOS EDITÁVEIS
+        let db = JSON.parse(localStorage.getItem('icomon_pro_db_v3')) || {
+            setores: ["REDE / CABISTA", "OBRAS REDE", "LABORATÓRIO", "SOLDA"],
+            cargos: [
+                {
+                    id: 1, 
+                    nome: "CABISTA", 
+                    setor: "REDE / CABISTA", 
+                    desc: "Realiza emendas, fusões em elementos passivos e testes de fibra a fim de garantir a integridade dos serviços executados. Conhece os processos de todos os ambientes de rede (aérea e subterrânea).",
+                    agentes: "QUEDA DE ALTURA; CHOQUE ELÉTRICO; ESPAÇO CONFINADO; ACIDENTE DE TRÂNSITO; CORTES E PERFURAÇÕES; RADIAÇÃO NÃO IONIZANTE.",
+                    medidas: "APR Digital; Treinamentos NR-10/35; Capacete com jugular, Óculos de Proteção, Luvas de vaqueta, Botina de Segurança, Cinturão Paraquedista, Talabarte.",
+                    peric: "Caracteriza conforme NR 16",
+                    insal: "Não caracteriza conforme NR 15"
+                }
+            ],
+            config: {
+                respNome: "VICTOR SILVA SOARES",
+                respRE: "50622",
+                logo: "" // base64 string
+            }
+        };
+
+        // Migração automática para não perder cargos já existentes se você já usava a base antiga
+        if (!db.textos) {
+            db.textos = {
+                recomendacoes: "• Obedeça às normas de saúde e segurança do trabalho da Icomon; • Obedeça às leis de trânsito e procedimentos da direção defensiva; • Respeite a sinalização de segurança e de trânsito; • Comunique imediatamente seu Gestor imediato qualquer situação de risco que possa ocasionar acidentes; • Não pratique atos inseguros, arriscando-se desnecessariamente;",
+                acidentes: "Todo e qualquer acidente ou incidente de trabalho deverá ser comunicado ao Gestor e ao setor de Segurança do Trabalho imediatamente. Caso haja alguém passando mal nas dependências da empresa acione o brigadista do setor. A CAT será emitida em até 24 horas úteis após investigação da Segurança do Trabalho. <br><b>TODO ACIDENTE DEVE SER COMUNICADO IMEDIATAMENTE À LIDERANÇA E À SEGURANÇA DO TRABALHO.</b>",
+                procedimentos: "• Atenção ao caminhar nas bases operacionais, utilize as faixas de segurança; • Atravesse na faixa de pedestre e nunca utilize o aparelho celular enquanto anda; • Cumpra as disposições legais e regulamentadoras sobre Segurança e Medicina do Trabalho; • Colabore com a empresa no atendimento imediato da realização dos exames médicos.",
+                responsabilidade: "De acordo com o Artigo 158, Parágrafo Único, da lei 6.514/77 e Norma Regulamentadora NR 01, a recusa ao fiel cumprimento desta ORDEM DE SERVIÇO constituirá ATO FALTOSO sujeitando o funcionário às penalidades previstas na lei.",
+                normas: "• Não consumir bebida alcoólica ou entorpecentes; • Paralisar atividade sempre que constatar perigo grave e iminente; • Não executar tarefas para as quais não foi treinado, autorizado e habilitado.",
+                recusa: "Em caso de risco grave e iminente, a ICOMON garante o direito de recusa. Declaro que fui orientado sobre os riscos e procedimentos de segurança, estando ciente das sanções disciplinares aplicáveis."
+            };
+            saveDB();
+        }
+
+        function saveDB() { localStorage.setItem('icomon_pro_db_v3', JSON.stringify(db)); }
+
+        // MUDANÇA DE ABAS
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${tab}`).classList.add('active');
+            
+            if(tab === 'admin') renderAdmin();
+            if(tab === 'gerador') initGerador();
+            if(tab === 'textos') loadTextosInputs();
+        }
+
+        // LÓGICA DO GERADOR
+        function initGerador() {
+            const s = document.getElementById('selSetor');
+            s.innerHTML = '<option value="">Escolha...</option>' + db.setores.map(x => `<option value="${x}">${x}</option>`).join('');
+            
+            // Define a data corrente de forma padrão
+            if(!document.getElementById('inData').value) {
+                document.getElementById('inData').value = new Date().toISOString().split('T')[0];
+            }
+
+            // Popula os campos do responsável emissor baseados na configuração persistida
+            document.getElementById('inRespNome').value = db.config.respNome || "VICTOR SILVA SOARES";
+            document.getElementById('inRespRE').value = db.config.respRE || "50622";
+
+            applyLogo();
+            applyTextos();
+            syncResponsavel();
+            sync();
+        }
+
+        function applyTextos() {
+            document.getElementById('pRecomendacoes').innerHTML = db.textos.recomendacoes;
+            document.getElementById('pAcidentes').innerHTML = db.textos.acidentes;
+            document.getElementById('pProcedimentos').innerHTML = db.textos.procedimentos;
+            document.getElementById('pResponsabilidade').innerHTML = db.textos.responsabilidade;
+            document.getElementById('pNormas').innerHTML = db.textos.normas;
+            document.getElementById('pRecusa').innerHTML = db.textos.recusa;
+        }
+
+        function loadTextosInputs() {
+            document.getElementById('txt-recomendacoes').value = db.textos.recomendacoes;
+            document.getElementById('txt-acidentes').value = db.textos.acidentes;
+            document.getElementById('txt-procedimentos').value = db.textos.procedimentos;
+            document.getElementById('txt-responsabilidade').value = db.textos.responsabilidade;
+            document.getElementById('txt-normas').value = db.textos.normas;
+            document.getElementById('txt-recusa').value = db.textos.recusa;
+        }
+
+        function saveTextos() {
+            db.textos.recomendacoes = document.getElementById('txt-recomendacoes').value;
+            db.textos.acidentes = document.getElementById('txt-acidentes').value;
+            db.textos.procedimentos = document.getElementById('txt-procedimentos').value;
+            db.textos.responsabilidade = document.getElementById('txt-responsabilidade').value;
+            db.textos.normas = document.getElementById('txt-normas').value;
+            db.textos.recusa = document.getElementById('txt-recusa').value;
+
+            saveDB();
+            applyTextos();
+            alert("Textos padrões atualizados e salvos com sucesso!");
+        }
+
+        function updateMatriz() {
+            const setor = document.getElementById('selSetor').value;
+            const cargos = db.cargos.filter(c => c.setor === setor);
+            document.getElementById('selCargo').innerHTML = '<option value="">Escolha a Função...</option>' + cargos.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+        }
+
+        function applyData() {
+            const id = document.getElementById('selCargo').value;
+            const c = db.cargos.find(x => x.id == id);
+            if(!c) return;
+            document.getElementById('vSetor').innerText = c.setor;
+            document.getElementById('vCargo').innerText = c.nome;
+            document.getElementById('vDesc').innerText = c.desc;
+            document.getElementById('vAgentes').innerText = c.agentes;
+            document.getElementById('vMedidas').innerText = c.medidas;
+            document.getElementById('vPericulosidade').innerText = c.peric || "Não caracteriza conforme NR 16";
+            document.getElementById('vInsalubridade').innerText = c.insal || "Não caracteriza conforme NR 15";
+        }
+
+        // SINCRONIZAÇÃO EM TEMPO REAL
+        function sync() {
+            document.getElementById('vNomePreview').innerText = document.getElementById('inNome').value.toUpperCase() || '-';
+            document.getElementById('vREPreview').innerText = document.getElementById('inRE').value || '-';
+            document.getElementById('vProjetoPreview').innerText = document.getElementById('inProjeto').value.toUpperCase() || '-';
+            
+            const d = document.getElementById('inData').value;
+            if(d) {
+                const f = d.split('-').reverse().join('/');
+                document.getElementById('vDataEmissao').innerText = f;
+                document.getElementById('vDataAtu').innerText = f;
+            }
+        }
+
+        function syncResponsavel() {
+            const nome = document.getElementById('inRespNome').value.toUpperCase() || 'VICTOR SILVA SOARES';
+            const re = document.getElementById('inRespRE').value || '50622';
+            
+            document.getElementById('vRespNomePreview').innerText = nome;
+            document.getElementById('vRespREPreview').innerText = re;
+
+            // Salva na configuração persistente do DB
+            db.config.respNome = nome;
+            db.config.respRE = re;
+            saveDB();
+        }
+
+        // LOGOTIPO PERSONALIZADO (BASE64)
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    db.config.logo = e.target.result;
+                    saveDB();
+                    applyLogo();
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function removerLogo() {
+            db.config.logo = "";
+            saveDB();
+            applyLogo();
+        }
+
+        function applyLogo() {
+            const defLogo = document.getElementById('default-logo');
+            const custLogo = document.getElementById('custom-logo');
+            const btnRemover = document.getElementById('btn-remover-logo');
+
+            if(db.config.logo) {
+                defLogo.classList.add('hidden');
+                custLogo.src = db.config.logo;
+                custLogo.classList.remove('hidden');
+                btnRemover.classList.remove('hidden');
+            } else {
+                defLogo.classList.remove('hidden');
+                custLogo.classList.add('hidden');
+                btnRemover.classList.add('hidden');
+            }
+        }
+
+        // GERENCIAMENTO DA MATRIZ (ADMIN)
+        function renderAdmin() {
+            document.getElementById('admin-setores').innerHTML = db.setores.map(s => `
+                <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border">
+                    <span class="font-bold text-xs uppercase">${s}</span>
+                    <button onclick="deleteSetor('${s}')" class="text-slate-300 hover:text-red-500 font-bold">✕</button>
+                </div>`).join('');
+
+            const search = document.getElementById('searchAdmin').value.toLowerCase();
+            document.getElementById('table-admin-cargos').innerHTML = db.cargos.filter(c => c.nome.toLowerCase().includes(search)).map(c => `
+                <tr class="border-b hover:bg-slate-50 transition-all text-xs">
+                    <td class="p-4 font-bold uppercase">${c.nome}</td>
+                    <td class="p-4 text-slate-500 font-semibold uppercase">${c.setor}</td>
+                    <td class="p-4 text-center">
+                        <div class="flex justify-center gap-3">
+                            <button onclick="editCargo(${c.id})" class="text-blue-600 hover:text-blue-800 font-bold">Editar</button>
+                            <span class="text-slate-200">|</span>
+                            <button onclick="deleteCargo(${c.id})" class="text-slate-400 hover:text-red-500">Excluir</button>
+                        </div>
+                    </td>
+                </tr>`).join('');
+        }
+
+        function openCargoModal() {
+            document.getElementById('c-id').value = "";
+            document.getElementById('modal-title').innerText = "Novo Cargo";
+            document.getElementById('c-nome').value = "";
+            document.getElementById('c-desc').value = "";
+            document.getElementById('c-agentes').value = "";
+            document.getElementById('c-medidas').value = "";
+            document.getElementById('c-peric').value = "Caracteriza conforme NR 16";
+            document.getElementById('c-insal').value = "Não caracteriza conforme NR 15";
+            
+            document.getElementById('c-setor').innerHTML = db.setores.map(s => `<option value="${s}">${s}</option>`).join('');
+            document.getElementById('modal-cargo').classList.add('active');
+        }
+
+        function editCargo(id) {
+            const c = db.cargos.find(x => x.id === id);
+            if (!c) return;
+
+            document.getElementById('c-id').value = c.id;
+            document.getElementById('modal-title').innerText = "Editar Cargo";
+            document.getElementById('c-nome').value = c.nome;
+            document.getElementById('c-desc').value = c.desc;
+            document.getElementById('c-agentes').value = c.agentes;
+            document.getElementById('c-medidas').value = c.medidas;
+            document.getElementById('c-peric').value = c.peric || "Caracteriza conforme NR 16";
+            document.getElementById('c-insal').value = c.insal || "Não caracteriza conforme NR 15";
+
+            document.getElementById('c-setor').innerHTML = db.setores.map(s => `
+                <option value="${s}" ${s === c.setor ? 'selected' : ''}>${s}</option>
+            `).join('');
+
+            document.getElementById('modal-cargo').classList.add('active');
+        }
+
+        function saveCargo() {
+            const id = document.getElementById('c-id').value;
+            const nome = document.getElementById('c-nome').value.toUpperCase();
+            const sector = document.getElementById('c-setor').value;
+            const desc = document.getElementById('c-desc').value;
+            const agentes = document.getElementById('c-agentes').value;
+            const medidas = document.getElementById('c-medidas').value;
+            const peric = document.getElementById('c-peric').value;
+            const insal = document.getElementById('c-insal').value;
+
+            if (id) {
+                const index = db.cargos.findIndex(x => x.id == id);
+                if (index !== -1) {
+                    db.cargos[index] = { ...db.cargos[index], nome, setor: sector, desc, agentes, medidas, peric, insal };
+                }
+            } else {
+                const novo = {
+                    id: Date.now(),
+                    nome, setor: sector, desc, agentes, medidas, peric, insal
+                };
+                db.cargos.push(novo);
+            }
+
+            saveDB(); 
+            renderAdmin(); 
+            closeModals();
+        }
+
+        function deleteCargo(id) { if(confirm("Excluir esta função?")) { db.cargos = db.cargos.filter(c => c.id !== id); saveDB(); renderAdmin(); } }
+        
+        function openSetorModal() {
+            const n = prompt("Novo Setor:");
+            if(n) { db.setores.push(n.toUpperCase()); saveDB(); renderAdmin(); }
+        }
+
+        function deleteSetor(s) { if(confirm("Excluir setor?")) { db.setores = db.setores.filter(x => x !== s); saveDB(); renderAdmin(); } }
+
+        function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('active')); }
+
+        // EXPORTAÇÃO COMPACTA EM PÁGINA ÚNICA (CORRIGIDO BUG DO SCROLL E OFFSET)
+        function exportPDF() {
+            const element = document.getElementById('osPreview');
+            const nome = document.getElementById('inNome').value || 'OS_ICOMON';
+            
+            html2pdf().set({
+                margin: 0,
+                filename: `OS_${nome.toUpperCase()}.pdf`,
+                image: { type: 'jpeg', quality: 1 },
+                html2canvas: { 
+                    scale: 3, 
+                    letterRendering: true, 
+                    useCORS: true,
+                    scrollY: 0, // Corrige o bug do espaço em branco gerado pela rolagem da tela
+                    scrollX: 0 
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            }).from(element).save();
+        }
+
+        window.onload = () => { initGerador(); sync(); };
+    </script>
+</body>
+</html>
+```
